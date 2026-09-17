@@ -426,13 +426,10 @@ if ($SetStepNumber -eq 2) {
                 Write-Host "* Computer name is already set to '$newComputerName'. No change needed." -ForegroundColor DarkYellow
             }
 
-            # Check if a reboot is required; if so, log completion, register the resume task, and
+            # Reboot is required; if so, log completion, register the resume task, and
             # exit here since the normal post-Action logging in Invoke-SetupStep won't run.
-            if (Get-WURebootStatus) {
-                Write-Log -Level StepComplete -StepNum 3 -Message "Windows Preferences" -LogPath $LogPath -FileName $FileName
-                Set-ScheduledTask -TaskName "Windows-Preferences-ComputerNameChanged" -StepNumber (4) -Description "Windows Preferences Computer name changed" -ScriptToRun "WindowsSetup.ps1" -RunTimestamp $RunTimestamp
-                Exit 0
-            }
+            Set-ScheduledTask -TaskName "Windows-Preferences-ComputerNameChanged" -StepNumber (4) -Description "Windows Preferences Computer name changed" -ScriptToRun "WindowsSetup.ps1" -RunTimestamp $RunTimestamp
+            Exit 0
         }
         catch {
             Write-Warning "Failed to rename computer: $($_.Exception.Message)"
@@ -458,9 +455,13 @@ if ($SetStepNumber -eq 3) {
             Unregister-ScheduledTask -TaskName "Windows-Preferences-ComputerNameChanged" -Confirm:$false
         }
 
+        if ((Get-ScheduledTask -TaskName "Windows-Update-Reboot" -ErrorAction SilentlyContinue)){
+            Unregister-ScheduledTask -TaskName "Windows-Update-Reboot" -Confirm:$false
+        }
+
         Write-Host ""
         Write-Host ": Windows update" -ForegroundColor Cyan
-        #region Windows update
+        #region NuGet package provider install
         try {
             Write-Host "* NuGet package provider install" -ForegroundColor DarkYellow
 
@@ -474,38 +475,77 @@ if ($SetStepNumber -eq 3) {
             Write-Warning "Failed to install NuGet package provider: $($_.Exception.Message)"
         }
         #endregion
-        
-        #region Windows Update download
-        try {
-            Write-Host "* Windows Update download" -ForegroundColor DarkYellow
-            Install-OrUpdateModule -Name PSWindowsUpdate -Import
 
-            Invoke-WithRetry -OperationName "Windows Update download" -LogPath $LogPath -FileName $FileName -ScriptBlock {
-                Get-WindowsUpdate -Download -ErrorAction Stop
+        Install-OrUpdateModule -Name PSWindowsUpdate -Import
+
+        #region Windows Update check/download/install loop
+        # Windows Update often needs several passes (installing one batch of updates
+        # reveals further updates) before the machine is fully current, and installing
+        # updates can require a reboot mid-way. Each pass checks for pending updates,
+        # downloads/installs them, then checks whether a reboot is now required; if so,
+        # a scheduled task resumes this same step after reboot so the loop continues
+        # across the reboot boundary. The pass count is capped so a stuck update can't
+        # loop forever.
+        $MaxUpdatePasses    = 10
+        $UpdatePass         = 0
+        $PendingUpdates     = $null
+
+        do {
+            $UpdatePass++
+
+            if ($UpdatePass -gt $MaxUpdatePasses) {
+                Write-Log -Level Warning -Message "Windows Update did not converge after $MaxUpdatePasses passes; continuing on to the next step." -LogPath $LogPath -FileName $FileName
+                break
             }
-        }
-        catch {
-            Write-Warning "Failed to download Windows updates: $($_.Exception.Message)"
-        }
+
+            Write-Host "* Windows Update check (pass $UpdatePass)" -ForegroundColor DarkYellow
+            try {
+                $PendingUpdates = Invoke-WithRetry -OperationName "Windows Update check" -LogPath $LogPath -FileName $FileName -ScriptBlock {
+                    Get-WindowsUpdate -MicrosoftUpdate -ErrorAction Stop
+                }
+            }
+            catch {
+                Write-Warning "Failed to check for Windows updates: $($_.Exception.Message)"
+                $PendingUpdates = $null
+            }
+
+            if ($PendingUpdates) {
+                Write-Host "* Windows Update download" -ForegroundColor DarkYellow
+                try {
+                    Invoke-WithRetry -OperationName "Windows Update download" -LogPath $LogPath -FileName $FileName -ScriptBlock {
+                        Get-WindowsUpdate -MicrosoftUpdate -AcceptAll -Download -ErrorAction Stop
+                    }
+                }
+                catch {
+                    Write-Warning "Failed to download Windows updates: $($_.Exception.Message)"
+                }
+
+                Write-Host "* Windows Update install" -ForegroundColor DarkYellow
+                try {
+                    Invoke-WithRetry -OperationName "Windows Update install" -LogPath $LogPath -FileName $FileName -ScriptBlock {
+                        Get-WindowsUpdate -MicrosoftUpdate -AcceptAll -Install -ErrorAction Stop
+                    }
+                }
+                catch {
+                    Write-Warning "Failed to install Windows updates: $($_.Exception.Message)"
+                }
+            }
+            else {
+                Write-Host "* No pending Windows updates found" -ForegroundColor DarkYellow
+            }
+
+            if (Get-WURebootStatus -Silent) {
+                Write-Host "* A reboot is required to continue installing updates; scheduling resume at this step." -ForegroundColor DarkYellow
+                Set-ScheduledTask -TaskName "Windows-Update-Reboot" -StepNumber 3 -Description "Windows Update reboot" -ScriptToRun "WindowsSetup.ps1" -RunTimestamp $RunTimestamp
+                Exit 0
+            }
+
+        } while ($PendingUpdates)
         #endregion
 
-        #region Windows Update install
-        try {
-            Write-Host "* Windows Update install" -ForegroundColor DarkYellow
-            Install-OrUpdateModule -Name PSWindowsUpdate -Import
-
-            Invoke-WithRetry -OperationName "Windows Update install" -LogPath $LogPath -FileName $FileName -ScriptBlock {
-                Get-WindowsUpdate -Install -Verbose -AcceptAll -AutoReboot $true -ErrorAction  Stop
-            }
-        }
-        catch {
-            Write-Warning "Failed to install Windows updates: $($_.Exception.Message)"
-        }
-        #endregion
-        
     } | Out-Null
 
-    $SetStepNumber = 3
+    $SetStepNumber = 4
 }
 #endRegion
 Write-Host "-------------------------------------------------" -ForegroundColor Green

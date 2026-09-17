@@ -42,6 +42,73 @@ $DeployPackages = Join-Path $CurrentPath "DeployablePackages"
 #catch {
 #    Write-Warning "Failed to rename C: drive: $($_.Exception.Message)"
 #}
-Install-OrUpdateModule -Name PowerShellGet
-Install-OrUpdateModule -Name PackageManagement
-Update-Help -Force -ErrorAction SilentlyContinue
+# Install-OrUpdateModule -Name PowerShellGet
+# Install-OrUpdateModule -Name PackageManagement
+# Update-Help -Force -ErrorAction SilentlyContinue
+
+        $VSInstallExtensions = @('AmichaiMantinband.amikodark'
+                                ,'cpmcgrath.Codealignment'
+                                ,'deadlydog.DiffAllFilesforVS2022'
+                                ,'dliedke.ClaudeCodeExtension'
+                                ,'DrHerbie.Pomodoro2022'
+                                ,'EWoodruff.VisualStudioSpellCheckerVS2022andLater'
+                                ,'github-copilot-azure.GitHubCopilotForAzure2022'
+                                ,'HolanJan.TFSSourceControlExplorerExtension-2022'
+                                ,'HuameiSoftTools.HMT20'
+                                ,'idex.vsthemepack'
+                                ,'jefferson-pires.VisualChatGPTStudio'
+                                ,'KenCross.VSHistory2022'
+                                ,'KingswaySoft.SSISIntegrationToolkitforMicrosoftDynamics365'
+                                ,'KristofferHopland.MonokaiTheme'
+                                ,'MadsKristensen.ClearMEFComponentCache'
+                                ,'MadsKristensen.ExtensibilityEssentials2022'
+                                ,'MadsKristensen.ExtensibilityItemTemplates2022'
+                                ,'MadsKristensen.ExtensibilityMargin'
+                                ,'MadsKristensen.ImageManifestTools64'
+                                ,'MadsKristensen.insertguid'
+                                ,'MadsKristensen.KnownMonikersExplorer2022'
+                                ,'MadsKristensen.OpeninVisualStudioCode'
+                                ,'MadsKristensen.PkgdefLanguage'
+                                ,'MadsKristensen.TrailingWhitespace64'
+                                ,'MadsKristensen.VSCodeThemeConverter'
+                                ,'MadsKristensen.VsctIntelliSense2022'
+                                ,'MadsKristensen.VsixSynchronizer64'
+                                ,'MadsKristensen.VSThemeColors2022'
+                                ,'MadsKristensen.WinterIsComing'
+                                ,'marketplace.ODataConnectedService2022'
+                                ,'microsoft-IsvExpTools.PowerPlatformToolsVS2022'
+                                ,'NikolayBalakin.Outputenhancer'
+                                ,'ProBITools.MicrosoftRdlcReportDesignerforVisualStudio2022'
+                                ,'ProjectReunion.MicrosoftSingleProjectMSIXPackagingToolsDev17'
+                                ,'RamiAbughazaleh.TFSSourceControlExplorerExtension-2026'
+                                ,'SharpDevelopTeam.ILSpy2022'
+                                ,'ShemeerNS.ShemeerNSExportErrorListX64'
+                                ,'sourcegraph.cody-vs'
+                                ,'TeamXavalon.XAMLStyler2022'
+                                ,'unthrottled.dokithemevisualstudio'
+                                ,'ViktarKarpach.DebugAttachManager2022'
+                                ,'VisualStudioClient.MicrosoftVisualStudio2022InstallerProjects'
+                                ,'Zhenkas.LocateInTFS'
+        )
+
+        $OneOf = 1
+        $TotalExtension = $VSInstallExtensions.Count
+
+        $VSInstallExtensions | ForEach-Object {
+            try {
+                Write-Host "* Installing extension $OneOf/$TotalExtension name: $_" -ForegroundColor DarkYellow
+
+                # Invoke-WithRetry -OperationName "VS extension $_ install" -LogPath $LogPath -FileName $FileName -ScriptBlock {
+                    # Invoke-VSInstallExtension -Version 2022 -PackageName $_
+                # }
+
+                Write-Host "* Installation of $_ complete!" -ForegroundColor DarkYellow
+                Write-Host ""
+
+                $OneOf++
+            }
+            catch {
+                Write-Warning "Failed to install extension $_ : $($_.Exception.Message)"
+                Write-Host ""
+            }
+        }

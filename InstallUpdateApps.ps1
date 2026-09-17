@@ -143,10 +143,10 @@ function Invoke-VSInstallExtension {
 
         if ((test-path $VSInstallDir)) {
 
-            Write-Host "Grabbing VSIX extension at $($Uri)" -ForegroundColor DarkYellow
+            Write-Host "Grabbing VSIX extension at $($Uri)" -ForegroundColor Magenta
             $HTML = Invoke-WebRequest -Uri $Uri -UseBasicParsing -SessionVariable session
 
-            Write-Host "Attempting to download $($PackageName)" -ForegroundColor DarkYellow
+            Write-Host "Attempting to download $($PackageName)" -ForegroundColor Magenta
             $anchor = $HTML.Links |
             Where-Object { $_.class -eq "install-button-container install-btn" } |
             Select-Object -ExpandProperty href
@@ -165,8 +165,6 @@ function Invoke-VSInstallExtension {
 
             Write-Host "Cleanup..."
             Remove-Item $VsixLocation -Force -Confirm:$false
-
-            Write-Host "Installation of $($PackageName) complete!" -ForegroundColor Green
         }
     }
 }
@@ -325,29 +323,15 @@ if ($SetStepNumber -eq 11) {
         Write-Host ""
         Write-Host ": Update Visual Studio" -ForegroundColor Cyan
         #region Update Visual Studio
-        # Update the dotnet-install script to ensure we have the latest version for installing/updating .NET SDKs
-        Invoke-WithRetry -OperationName "vs CLI tool update" -LogPath $LogPath -FileName $FileName -ScriptBlock {
-            Invoke-WebRequest -Uri "https://builds.dotnet.microsoft.com/dotnet/scripts/v1/dotnet-install.ps1" -OutFile "dotnet-install.ps1"
-
-            .\dotnet-install.ps1 -InstallDir "$env:USERPROFILE\.dotnet" -NoPath -Verbose
-
-            try {
-                dotnet tool install --global dotnet-outdated-tool
-            }
-            catch {
-                Write-Host "* dotnet-outdated-tool is already installed. Attempting to update..." -ForegroundColor DarkYellow
-                dotnet tool update --global dotnet-outdated-tool
-            }
-        }
-
         # Update the new Visual Studio CLI tool (replaces dotnet-vs)
-        Invoke-WithRetry -OperationName "vs CLI tool update" -LogPath $LogPath -FileName $FileName -ScriptBlock {
-            dotnet tool update -g vs
+        Invoke-WithRetry -OperationName "Update Visual Studio" -LogPath $LogPath -FileName $FileName -ScriptBlock {
+            dotnet tool update -g dotnet-vs
         }
 
         # Refresh environment variables
         $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
 
+        Write-Host "* Update Visual Studio" -ForegroundColor DarkYellow
         # Update all Visual Studio installations
         vs update --all
         #endregion
@@ -421,13 +405,21 @@ if ($SetStepNumber -eq 12) {
                                 ,'Zhenkas.LocateInTFS'
         )
 
+        $OneOf = 1
+        $TotalExtension = $VSInstallExtensions.Count
+
         $VSInstallExtensions | ForEach-Object {
             try {
-                Write-Host "* Installing extension: $_" -ForegroundColor DarkYellow
+                Write-Host "* Installing extension $OneOf/$TotalExtension name: $_" -ForegroundColor DarkYellow
 
                 Invoke-WithRetry -OperationName "VS extension $_ install" -LogPath $LogPath -FileName $FileName -ScriptBlock {
                     Invoke-VSInstallExtension -Version 2022 -PackageName $_
                 }
+
+                Write-Host "* Installation of $_ complete!" -ForegroundColor DarkYellow
+                Write-Host ""
+
+                $OneOf++
             }
             catch {
                 Write-Warning "Failed to install extension $_ : $($_.Exception.Message)"
