@@ -18,10 +18,10 @@
 function Set-ScheduledTask {
     param (
         [Parameter(Mandatory=$true)][string]$TaskName,
-        [Parameter(Mandatory=$true)][string]$StepNumber,
+        [Parameter(Mandatory=$true)][ValidateRange(1, 99)][int]$StepNumber,
         [Parameter(Mandatory=$true)][string]$Description,
         [Parameter(Mandatory=$true)][string]$ScriptToRun,
-        [Parameter(Mandatory=$true)][string]$RunTimestamp
+        [Parameter(Mandatory=$true)][ValidatePattern('^\d{8}_\d{6}$')][string]$RunTimestamp
     )
 
     # Handle empty $PSScriptRoot. $ScriptToRun lives in the repo root, one level
@@ -35,6 +35,9 @@ function Set-ScheduledTask {
     $PathFile = (Join-Path $CurrentPath $ScriptToRun)
     $argumentString = "-NoProfile -File `"$PathFile`" -SetStepNumber $StepNumber -RunTimestamp $RunTimestamp"
 
+    # Make the final command line visible so a bad value is obvious before reboot
+    Write-Host "Scheduled task '$TaskName' arguments: $argumentString"
+    
     # Check for PowerShell Core
     if (Test-Path "C:\Program Files\PowerShell\7\pwsh.exe") {
         $action = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument $argumentString

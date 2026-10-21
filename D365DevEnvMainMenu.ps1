@@ -27,6 +27,7 @@ Register-MainMenuCommand
 $CurrentPath        = $PSScriptRoot
 $FileWindowsSetup   = (Join-Path $CurrentPath "WindowsSetup.ps1")
 $FileInstallUpdate  = (Join-Path $CurrentPath "InstallUpdateApps.ps1")
+$FileInstallVS      = (Join-Path $CurrentPath "InstallUpdateVisualStudio.ps1")
 $FileDBSetup        = (Join-Path $CurrentPath "DBSetup.ps1")
 $FileStartStop      = (Join-Path $CurrentPath "StartStopServices.ps1")
 
@@ -59,12 +60,13 @@ function Show-Menu{
     Write-Host ""
     Write-Host "1. Windows Update" -ForegroundColor Cyan
     Write-Host "2. Install Essentials apps" -ForegroundColor Cyan
-    Write-Host "3. DB Setup" -ForegroundColor Cyan
-    Write-Host "4. Start or Stop Services" -ForegroundColor Cyan
-    Write-Host "5. Download Files using SAS link" -ForegroundColor Cyan
-    Write-Host "6. Import bacpac file" -ForegroundColor Cyan
-    Write-Host "7. Clean models from PackagesLocalDirectory [FOLDER DELETION] " -ForegroundColor Cyan
-    Write-Host "8. Sync D365FO Database" -ForegroundColor Cyan
+    Write-Host "3. Install update Visual Studio" -ForegroundColor Cyan
+    Write-Host "4. DB Setup" -ForegroundColor Cyan
+    Write-Host "5. Start or Stop Services" -ForegroundColor Cyan
+    Write-Host "6. Download Files using SAS link" -ForegroundColor Cyan
+    Write-Host "7. Import bacpac file" -ForegroundColor Cyan
+    Write-Host "8. Clean models from PackagesLocalDirectory [FOLDER DELETION] " -ForegroundColor Cyan
+    Write-Host "9. Sync D365FO Database" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "q. Exit" -ForegroundColor Cyan
     Write-Host ""
@@ -124,16 +126,17 @@ function Menu {
             }
         } else {
             Show-Menu
-            $input = Read-Host "Select an option (1-8 or 'q' to quit)"
+            $input = Read-Host "Select an option (1-9 or 'q' to quit)"
             switch ($input) {
                 '1' { Write-Host "Starting Windows Update...";                      Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileWindowsSetup" }
                 '2' { Write-Host "Installing Essentials apps...";                   Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileInstallUpdate" }
-                '3' { Write-Host "Setting up DB...";                                Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileDBSetup" }
-                '4' { Write-Host "Starting or Stopping Services...";                Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileStartStop" }
-                '5' { Write-Host "Downloading Files using SAS link...";             Start-Process pwsh.exe -ArgumentList "-NoProfile -File $DownloadFilesSAS" }
-                '6' { Write-Host "Importing bacpac file...";                        Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileImportBacpac" }
-                '7' { Write-Host "Cleaning models from PackagesLocalDirectory...";  Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileCleanModels" }
-                '8' { Write-Host "Syncing D365FO Database...";                      Start-Process pwsh.exe -ArgumentList "-NoProfile -File $DBSyncScript" }
+                '3' { Write-Host "Installing update Visual Studio...";              Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileInstallVS" }
+                '4' { Write-Host "Setting up DB...";                                Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileDBSetup" }
+                '5' { Write-Host "Starting or Stopping Services...";                Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileStartStop" }
+                '6' { Write-Host "Downloading Files using SAS link...";             Start-Process pwsh.exe -ArgumentList "-NoProfile -File $DownloadFilesSAS" }
+                '7' { Write-Host "Importing bacpac file...";                        Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileImportBacpac" }
+                '8' { Write-Host "Cleaning models from PackagesLocalDirectory...";  Start-Process pwsh.exe -ArgumentList "-NoProfile -File $FileCleanModels" }
+                '9' { Write-Host "Syncing D365FO Database...";                      Start-Process pwsh.exe -ArgumentList "-NoProfile -File $DBSyncScript" }
                 'q' { Write-Host "Exiting..."; Clear-Host; exit; }
                 default { Write-Host "Invalid selection, please try again." }
             }
