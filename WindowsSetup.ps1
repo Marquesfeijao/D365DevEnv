@@ -413,23 +413,55 @@ if ($SetStepNumber -eq 2) {
         Write-Host ": Rename computer name" -ForegroundColor Cyan
         #region Rename computer name
         try {
-            $newComputerName        = "Prometheus"
             $currentComputerName    = (Get-CimInstance -ClassName Win32_ComputerSystem).Name
+            $newComputerName        = $currentComputerName
+
+            # Ask the user for the new name (non-interactive sessions keep the current name)
+            if ([Environment]::UserInteractive) {
+                try {
+                    while ($true) {
+                        $inputName = (Read-Host "* Enter the new computer name (current: '$currentComputerName'; press Enter to keep it)").Trim()
+
+                        if ([string]::IsNullOrWhiteSpace($inputName)) {
+                            break
+                        }
+                        elseif ($inputName -match '^\d+$') {
+                            Write-Warning "The name cannot contain only numbers."
+                        }
+                        elseif ($inputName -notmatch '^[A-Za-z]') {
+                            Write-Warning "The name must start with a letter."
+                        }
+                        elseif ($inputName.Length -gt 15) {
+                            Write-Warning "The name cannot be longer than 15 characters (currently $($inputName.Length))."
+                        }
+                        elseif ($inputName -notmatch '^[A-Za-z]([A-Za-z0-9-]*[A-Za-z0-9])?$') {
+                            Write-Warning "Only letters, digits and hyphens are allowed (no spaces or special characters), and the name cannot end with a hyphen."
+                        }
+                        else {
+                            $newComputerName = $inputName
+                            break
+                        }
+                    }
+                }
+                catch {
+                    Write-Warning "Unable to read the computer name from the console. Keeping '$currentComputerName'."
+                }
+            }
 
             if ($currentComputerName -ne $newComputerName) {
                 Write-Host "* Renaming computer from '$currentComputerName' to '$newComputerName'" -ForegroundColor DarkYellow
                 Rename-Computer -NewName $newComputerName -Force -ErrorAction Stop
 
                 Write-Host "* Computer name will be changed after reboot." -ForegroundColor DarkYellow
+
+                # Reboot is required; register the resume task and exit here since the
+                # normal post-Action logging in Invoke-SetupStep won't run.
+                Set-ScheduledTask -TaskName "Windows-Preferences-ComputerNameChanged" -StepNumber (4) -Description "Windows Preferences Computer name changed" -ScriptToRun "WindowsSetup.ps1" -RunTimestamp $RunTimestamp
+                Exit 0
             }
             else {
-                Write-Host "* Computer name is already set to '$newComputerName'. No change needed." -ForegroundColor DarkYellow
+                Write-Host "* Computer name kept as '$currentComputerName'. No change needed." -ForegroundColor DarkYellow
             }
-
-            # Reboot is required; if so, log completion, register the resume task, and
-            # exit here since the normal post-Action logging in Invoke-SetupStep won't run.
-            Set-ScheduledTask -TaskName "Windows-Preferences-ComputerNameChanged" -StepNumber (4) -Description "Windows Preferences Computer name changed" -ScriptToRun "WindowsSetup.ps1" -RunTimestamp $RunTimestamp
-            Exit 0
         }
         catch {
             Write-Warning "Failed to rename computer: $($_.Exception.Message)"
